@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brass Tide — Roguelike Deckbuilder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a1620; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #e8dcc0;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; overflow: hidden;
+  }
+  #frame {
+    width: 1280px; height: 720px; position: relative; flex: none;
+    background: radial-gradient(1200px 600px at 50% -10%, #1d4258 0%, #0d2436 55%, #081826 100%);
+    border: 3px solid #b08d3e; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,0,0,.7);
+  }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+  button {
+    font-family: inherit; cursor: pointer; color: #e8dcc0;
+    background: linear-gradient(#2c5a74, #17394d);
+    border: 2px solid #b08d3e; border-radius: 8px; padding: 10px 22px;
+    font-size: 17px; letter-spacing: .04em;
+  }
+  button:hover { background: linear-gradient(#3a7494, #1d4a63); }
+  button:disabled { opacity: .45; cursor: default; }
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; height: 58px;
+    display: flex; align-items: center; gap: 18px; padding: 0 18px;
+    background: linear-gradient(rgba(4,12,20,.92), rgba(4,12,20,.75));
+    border-bottom: 2px solid #b08d3e; z-index: 5; font-size: 16px;
+  }
+  #hud .hpwrap { display: flex; align-items: center; gap: 8px; }
+  .hpbar { width: 210px; height: 18px; background: #33181c; border: 2px solid #b08d3e; border-radius: 9px; overflow: hidden; }
+  .hpfill { height: 100%; background: linear-gradient(90deg, #c0392b, #e67e5a); transition: width .3s; }
+  #hud .spacer { flex: 1; }
+  .pill {
+    background: #122b3d; border: 2px solid #b08d3e; border-radius: 999px;
+    padding: 4px 14px; font-size: 15px; white-space: nowrap;
+  }
+  #screen { position: absolute; inset: 58px 0 0 0; }
+  #overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; text-align: center; padding: 40px;
+    background: radial-gradient(900px 500px at 50% 30%, rgba(29,66,88,.88), rgba(5,14,24,.96));
+  }
+  #overlay h1 { font-size: 58px; color: #f0d48a; letter-spacing: .06em; text-shadow: 0 3px 0 #5c4510, 0 0 30px rgba(240,212,138,.35); }
+  #overlay h2 { font-size: 40px; color: #f0d48a; }
+  #overlay p { max-width: 760px; font-size: 18px; line-height: 1.5; color: #cfd8c8; }
+  #overlay .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  #msg {
+    position: absolute; left: 50%; top: 74px; transform: translateX(-50%);
+    z-index: 8; font-size: 21px; color: #ffe9a8; text-shadow: 0 2px 6px #000;
+    pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center;
+    max-width: 900px;
+  }
+  #msg.show { opacity: 1; }
+  #log {
+    position: absolute; left: 12px; top: 66px; width: 300px; height: 104px;
+    overflow: hidden; font-size: 13.5px; line-height: 1.45; color: #b9c9b8;
+    background: rgba(6,16,26,.78); border: 1px solid #55707f; border-radius: 8px; padding: 8px 10px; z-index: 4;
+  }
+  #log div:first-child { color: #ffe9a8; }
+  #endturn {
+    position: absolute; right: 22px; bottom: 150px; z-index: 6;
+    width: 150px; height: 150px; border-radius: 50%; font-size: 20px; font-weight: bold;
+    background: radial-gradient(circle at 35% 30%, #e8b84b, #9a7420 70%);
+    color: #241a02; border: 3px solid #f0d48a;
+  }
+  #endturn:hover { filter: brightness(1.15); }
+  #controlsHint {
+    position: absolute; right: 14px; bottom: 12px; z-index: 4; font-size: 13px; color: #9fb4a8; text-align: right;
+    background: rgba(6,16,26,.7); padding: 6px 10px; border-radius: 8px;
+  }
+  .cardpick { display: flex; gap: 20px; justify-content: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="hud" class="hidden">
+    <div class="hpwrap"><span>❤</span><div class="hpbar"><div class="hpfill" id="hpfill"></div></div><span id="hptext"></span></div>
+    <span class="pill" id="goldpill">🪙 0</span>
+    <span class="pill" id="deckpill">Deck 0</span>
+    <span class="pill" id="relicpill">Relics 0</span>
+    <span class="spacer"></span>
+    <span class="pill" id="floorpill">Floor 1 / 12</span>
+    <button id="pausebtn" style="padding:6px 14px;font-size:15px;">II Pause</button>
+  </div>
+  <div id="msg"></div>
+  <div id="screen"><canvas id="cv" width="1280" height="662"></canvas></div>
+  <div id="log" class="hidden"></div>
+  <button id="endturn" class="hidden">END<br>TURN</button>
+  <div id="controlsHint" class="hidden">Click a card or press 1–5 · E = End Turn · Hover = details</div>
+  <div id="overlay"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
